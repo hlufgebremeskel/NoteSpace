@@ -10,10 +10,11 @@ import {
   createNewNote,
   updateNoteInList,
   deleteNoteFromList,
-  filterNotesByNav,
   getNavCounts,
+  getCategoryCounts,
   resolveCategory,
 } from './utils/noteHelpers';
+import { filterAndSearchNotes } from './utils/searchNotes';
 import './styles/layout.css';
 
 const NAV_HEADINGS = {
@@ -25,7 +26,7 @@ const NAV_HEADINGS = {
 
 /**
  * NoteSpace Root Application Component
- * Phase 4: Complete immutable Note CRUD with confirmation dialog.
+ * Phase 6: Real-time search combined with navigation views and category filtering.
  */
 export default function App() {
   const [notes, setNotes] = useState(INITIAL_NOTES);
@@ -68,9 +69,21 @@ export default function App() {
 
   const navCounts = useMemo(() => getNavCounts(notes), [notes]);
 
+  const categoryCounts = useMemo(() => getCategoryCounts(notes), [notes]);
+
+  const selectedCategory = useMemo(
+    () => resolveCategory(categories, selectedCategoryId),
+    [categories, selectedCategoryId]
+  );
+
   const visibleNotes = useMemo(
-    () => filterNotesByNav(notes, activeNav, selectedCategoryId),
-    [notes, activeNav, selectedCategoryId]
+    () =>
+      filterAndSearchNotes(notes, {
+        activeNav,
+        selectedCategoryId,
+        searchQuery,
+      }),
+    [notes, activeNav, selectedCategoryId, searchQuery]
   );
 
   const selectedNote = useMemo(
@@ -85,21 +98,24 @@ export default function App() {
 
   const currentHeading = useMemo(() => {
     if (selectedCategoryId) {
-      const category = resolveCategory(categories, selectedCategoryId);
-      return category ? category.name : 'Category';
+      return selectedCategory ? selectedCategory.name : 'Category';
     }
     return NAV_HEADINGS[activeNav] || 'All Notes';
-  }, [activeNav, selectedCategoryId, categories]);
+  }, [activeNav, selectedCategoryId, selectedCategory]);
 
   const syncSelectionForView = useCallback(
-    (nextNav, nextCategoryId) => {
-      const nextList = filterNotesByNav(notes, nextNav, nextCategoryId);
+    (nextNav, nextCategoryId, nextQuery = searchQuery) => {
+      const nextList = filterAndSearchNotes(notes, {
+        activeNav: nextNav,
+        selectedCategoryId: nextCategoryId,
+        searchQuery: nextQuery,
+      });
       const stillVisible = nextList.some((note) => note.id === selectedNoteId);
       if (!stillVisible) {
         setSelectedNoteId(nextList[0]?.id ?? null);
       }
     },
-    [notes, selectedNoteId]
+    [notes, selectedNoteId, searchQuery]
   );
 
   const handleSelectNav = useCallback(
@@ -115,13 +131,19 @@ export default function App() {
 
   const handleSelectCategory = useCallback(
     (categoryId) => {
+      setActiveNav('all');
       setSelectedCategoryId(categoryId);
-      syncSelectionForView(activeNav, categoryId);
+      syncSelectionForView('all', categoryId);
       setMobileView('list');
       setIsSidebarOpen(false);
     },
-    [activeNav, syncSelectionForView]
+    [syncSelectionForView]
   );
+
+  const handleClearCategory = useCallback(() => {
+    setSelectedCategoryId(null);
+    syncSelectionForView(activeNav, null);
+  }, [activeNav, syncSelectionForView]);
 
   const handleSelectNote = useCallback((noteId) => {
     setSelectedNoteId(noteId);
@@ -135,6 +157,7 @@ export default function App() {
 
     setNotes((prev) => [newNote, ...prev]);
     setSelectedNoteId(newNote.id);
+    setSearchQuery('');
 
     if (!selectedCategoryId && (activeNav === 'archived' || activeNav === 'favorites')) {
       setActiveNav('all');
@@ -220,6 +243,7 @@ export default function App() {
           selectedCategoryId={selectedCategoryId}
           categories={categories}
           counts={navCounts}
+          categoryCounts={categoryCounts}
           onSelectNav={handleSelectNav}
           onSelectCategory={handleSelectCategory}
           onNewNote={handleNewNote}
@@ -235,10 +259,12 @@ export default function App() {
           activeNav={activeNav}
           notes={visibleNotes}
           categories={categories}
+          selectedCategory={selectedCategory}
           selectedNoteId={selectedNoteId}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onClearSearch={() => setSearchQuery('')}
+          onClearCategory={handleClearCategory}
           onSelectNote={handleSelectNote}
           onNewNote={handleNewNote}
           onOpenSidebar={() => setIsSidebarOpen(true)}
