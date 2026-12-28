@@ -12,6 +12,13 @@ export default function SearchBar({
   placeholder = 'Search notes...',
   inputRef = null,
 }) {
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape' && value && onClear) {
+      event.stopPropagation();
+      onClear();
+    }
+  };
+
   return (
     <div className="search-bar" role="search">
       <label htmlFor="notes-search-input" className="sr-only">
@@ -27,6 +34,7 @@ export default function SearchBar({
         className="search-bar-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         aria-label="Search notes"
       />
