@@ -20,11 +20,51 @@ describe('NotesList', () => {
     );
 
     expect(screen.getByRole('heading', { name: /no matching notes/i })).toBeInTheDocument();
+    expect(screen.getByText('0 results')).toBeInTheDocument();
     const clearButtons = screen.getAllByRole('button', { name: 'Clear search' });
     expect(clearButtons).toHaveLength(2);
 
     await user.click(clearButtons[0]);
     expect(onClearSearch).toHaveBeenCalledTimes(1);
   });
-});
 
+  it('displays active category filter chip, combined search empty state, and clears category', async () => {
+    const user = userEvent.setup();
+    const onClearCategory = vi.fn();
+    const category = { id: 'cat-eng', name: 'Engineering', color: '#2563eb' };
+
+    const { rerender } = render(
+      <NotesList
+        heading="Engineering"
+        activeNav="all"
+        notes={[]}
+        selectedCategory={category}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        onClearSearch={vi.fn()}
+        onClearCategory={onClearCategory}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'No notes in Engineering' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear Engineering filter' }));
+    expect(onClearCategory).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <NotesList
+        heading="Engineering"
+        activeNav="all"
+        notes={[]}
+        selectedCategory={category}
+        searchQuery="dijkstra"
+        onSearchChange={vi.fn()}
+        onClearSearch={vi.fn()}
+        onClearCategory={onClearCategory}
+      />
+    );
+
+    expect(
+      screen.getByText(/no notes in "Engineering" matched "dijkstra"/i)
+    ).toBeInTheDocument();
+  });
+});
