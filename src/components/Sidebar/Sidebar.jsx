@@ -27,6 +27,7 @@ export default function Sidebar({
   selectedCategoryId = null,
   categories = [],
   counts = { all: 0, favorites: 0, recent: 0, archived: 0 },
+  categoryCounts = {},
   onSelectNav,
   onSelectCategory,
   onNewNote,
@@ -113,6 +114,7 @@ export default function Sidebar({
             <ul className="sidebar-nav-list">
               {categories.map((category) => {
                 const isSelected = selectedCategoryId === category.id;
+                const categoryCount = categoryCounts[category.id] ?? 0;
                 return (
                   <li key={category.id}>
                     <button
@@ -128,6 +130,12 @@ export default function Sidebar({
                           aria-hidden="true"
                         />
                         <span>{category.name}</span>
+                      </span>
+                      <span
+                        className="sidebar-nav-count"
+                        aria-label={`${categoryCount} ${categoryCount === 1 ? 'note' : 'notes'}`}
+                      >
+                        {categoryCount}
                       </span>
                     </button>
                   </li>
