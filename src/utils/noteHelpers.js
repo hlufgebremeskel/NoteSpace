@@ -82,6 +82,18 @@ export function getNavCounts(notes = []) {
 }
 
 /**
+ * Computes active (non-archived) note counts keyed by categoryId.
+ */
+export function getCategoryCounts(notes = []) {
+  return notes.reduce((counts, note) => {
+    if (!note.isArchived && note.categoryId) {
+      counts[note.categoryId] = (counts[note.categoryId] || 0) + 1;
+    }
+    return counts;
+  }, {});
+}
+
+/**
  * Filters notes according to the selected sidebar view and optional category.
  */
 export function filterNotesByNav(
