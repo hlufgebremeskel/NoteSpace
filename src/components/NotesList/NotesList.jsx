@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Plus, Search, FileText, Star, Clock, Archive } from 'lucide-react';
+import { Menu, Plus, Search, FileText, Star, Clock, Archive, Folder, X } from 'lucide-react';
 import SearchBar from '../SearchBar/SearchBar';
 import EmptyState from '../EmptyState/EmptyState';
 import NoteCard from '../NoteCard/NoteCard';
@@ -30,30 +30,49 @@ const EMPTY_STATE_CONFIG = {
 };
 
 /**
- * Middle column displaying the current view heading, search bar, and filtered notes list.
+ * Middle column displaying the current view heading, search bar, active filter
+ * status, and filtered notes list.
  */
 export default function NotesList({
   heading = 'All Notes',
   activeNav = 'all',
   notes = [],
   categories = [],
+  selectedCategory = null,
   selectedNoteId = null,
   searchQuery = '',
   onSearchChange,
   onClearSearch,
+  onClearCategory,
   onSelectNote,
   onNewNote,
   onOpenSidebar,
   searchInputRef = null,
   renderNoteCard,
 }) {
-  const emptyConfig = searchQuery.trim()
-    ? {
-        icon: Search,
-        title: 'No matching notes',
-        description: `No notes matched "${searchQuery.trim()}". Try a different keyword.`,
-      }
-    : EMPTY_STATE_CONFIG[activeNav] || EMPTY_STATE_CONFIG.all;
+  const trimmedQuery = searchQuery.trim();
+  const hasSearch = Boolean(trimmedQuery);
+
+  let emptyConfig;
+  if (hasSearch) {
+    emptyConfig = {
+      icon: Search,
+      title: 'No matching notes',
+      description: selectedCategory
+        ? `No notes in "${selectedCategory.name}" matched "${trimmedQuery}". Try a different keyword.`
+        : `No notes matched "${trimmedQuery}". Try a different keyword.`,
+    };
+  } else if (selectedCategory) {
+    emptyConfig = {
+      icon: Folder,
+      title: `No notes in ${selectedCategory.name}`,
+      description: 'No notes are currently assigned to this category.',
+    };
+  } else {
+    emptyConfig = EMPTY_STATE_CONFIG[activeNav] || EMPTY_STATE_CONFIG.all;
+  }
+
+  const canCreateInView = !hasSearch && (Boolean(selectedCategory) || activeNav === 'all');
 
   return (
     <section className="notes-list-panel" aria-label="Notes list">
@@ -92,6 +111,38 @@ export default function NotesList({
           onClear={onClearSearch}
           inputRef={searchInputRef}
         />
+
+        {(selectedCategory || hasSearch) && (
+          <div className="notes-list-active-filters">
+            {selectedCategory && (
+              <span className="active-filter-chip" aria-label={`Filtered by ${selectedCategory.name}`}>
+                <span
+                  className="active-filter-dot"
+                  style={{ backgroundColor: selectedCategory.color || 'var(--color-accent)' }}
+                  aria-hidden="true"
+                />
+                <span className="active-filter-label">{selectedCategory.name}</span>
+                {onClearCategory && (
+                  <button
+                    type="button"
+                    className="active-filter-clear"
+                    onClick={onClearCategory}
+                    aria-label={`Clear ${selectedCategory.name} filter`}
+                    title="Show all notes"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </span>
+            )}
+
+            {hasSearch && (
+              <span className="notes-list-search-status" role="status" aria-live="polite">
+                {notes.length} {notes.length === 1 ? 'result' : 'results'}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="notes-list-body">
@@ -100,20 +151,8 @@ export default function NotesList({
             icon={emptyConfig.icon}
             title={emptyConfig.title}
             description={emptyConfig.description}
-            actionLabel={
-              searchQuery.trim()
-                ? 'Clear search'
-                : activeNav === 'all'
-                ? 'Create Note'
-                : undefined
-            }
-            onAction={
-              searchQuery.trim()
-                ? onClearSearch
-                : activeNav === 'all'
-                ? onNewNote
-                : undefined
-            }
+            actionLabel={hasSearch ? 'Clear search' : canCreateInView ? 'Create Note' : undefined}
+            onAction={hasSearch ? onClearSearch : canCreateInView ? onNewNote : undefined}
           />
         ) : (
           <div className="notes-list-items" role="list">
