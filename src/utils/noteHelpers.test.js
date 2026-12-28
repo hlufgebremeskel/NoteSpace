@@ -4,6 +4,7 @@ import {
   getNoteStats,
   resolveCategory,
   getNavCounts,
+  getCategoryCounts,
   filterNotesByNav,
   createNewNote,
   updateNoteInList,
@@ -72,6 +73,12 @@ describe('noteHelpers', () => {
       favorites: 1,
       recent: 2,
       archived: 1,
+    });
+  });
+
+  it('computes active note counts per category excluding archived notes', () => {
+    expect(getCategoryCounts(notes)).toEqual({
+      c1: 1,
     });
   });
 
