@@ -120,4 +120,87 @@ describe('App - Phase 4 CRUD Operations', () => {
     await user.click(screen.getByRole('button', { name: /close navigation menu/i }));
     expect(sidebarWrapper).not.toHaveClass('is-open');
   });
+
+  it('filters notes live by title and content case-insensitively and ignores outer whitespace', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+    const searchInput = screen.getByRole('searchbox', { name: /search notes/i });
+
+    // Search by title (uppercase + whitespace)
+    await user.type(searchInput, '  ALGORITHMS  ');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(notesRegion).getByText('Algorithms Study Plan — Week 7')).toBeInTheDocument();
+    expect(within(notesRegion).getByText('1 result')).toBeInTheDocument();
+
+    // Clear with Escape key inside search bar
+    await user.keyboard('{Escape}');
+    expect(searchInput).toHaveValue('');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(4);
+
+    // Search by Markdown body content
+    await user.type(searchInput, 'kahn');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(notesRegion).getByText('Algorithms Study Plan — Week 7')).toBeInTheDocument();
+
+    // No matches shows empty state and clear button restores notes
+    await user.clear(searchInput);
+    await user.type(searchInput, 'zzzz-no-such-note');
+    expect(within(notesRegion).getByRole('heading', { name: /no matching notes/i })).toBeInTheDocument();
+    await user.click(within(notesRegion).getAllByRole('button', { name: 'Clear search' })[0]);
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('combines category, navigation view, and search filters accurately', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+    const searchInput = screen.getByRole('searchbox', { name: /search notes/i });
+
+    // Select Engineering category (1 active note; archived Q3 retro excluded)
+    await user.click(within(sidebar).getByRole('button', { name: /Engineering/i }));
+    expect(within(notesRegion).getByRole('heading', { name: 'Engineering' })).toBeInTheDocument();
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(notesRegion).getByLabelText('Filtered by Engineering')).toBeInTheDocument();
+
+    // Search for a note that belongs to University — should show 0 results in Engineering
+    await user.type(searchInput, 'dijkstra');
+    expect(within(notesRegion).getByRole('heading', { name: /no matching notes/i })).toBeInTheDocument();
+    expect(
+      within(notesRegion).getByText(/no notes in "Engineering" matched "dijkstra"/i)
+    ).toBeInTheDocument();
+
+    // Clearing category filter expands the active search across all active notes
+    await user.click(within(notesRegion).getByRole('button', { name: 'Clear Engineering filter' }));
+    expect(within(notesRegion).getByRole('heading', { name: 'All Notes' })).toBeInTheDocument();
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(notesRegion).getByText('Algorithms Study Plan — Week 7')).toBeInTheDocument();
+
+    // Switching to Archived while search is active finds only matching archived notes
+    await user.clear(searchInput);
+    await user.type(searchInput, 'retrospective');
+    expect(within(notesRegion).getByRole('heading', { name: /no matching notes/i })).toBeInTheDocument();
+    await user.click(within(sidebar).getByRole('button', { name: /archived/i }));
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(notesRegion).getByText('Q3 Sprint Retrospective (Archived)')).toBeInTheDocument();
+  });
+
+  it('clears search when creating a new note so the new note stays visible', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+    const searchInput = screen.getByRole('searchbox', { name: /search notes/i });
+
+    await user.type(searchInput, 'dijkstra');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'New Note' }));
+    expect(searchInput).toHaveValue('');
+    const firstCard = within(within(notesRegion).getAllByRole('listitem')[0]).getByRole('button');
+    expect(firstCard).toHaveTextContent('Untitled Note');
+  });
 });
