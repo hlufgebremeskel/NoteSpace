@@ -131,6 +131,12 @@
   padding: 0 var(--space-3) var(--space-2);
 }
 
+.sidebar-section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .sidebar-section-title {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
