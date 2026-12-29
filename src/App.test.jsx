@@ -203,4 +203,83 @@ describe('App - Phase 4 CRUD Operations', () => {
     const firstCard = within(within(notesRegion).getAllByRole('listitem')[0]).getByRole('button');
     expect(firstCard).toHaveTextContent('Untitled Note');
   });
+
+  it('creates, renames, recolors, and assigns categories across Sidebar, NotesList, and Editor', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    const categorySelect = screen.getByRole('combobox', { name: /note category/i });
+
+    // Open CategoryManager via "+" button
+    await user.click(within(sidebar).getByRole('button', { name: 'Create category' }));
+    const dialog = screen.getByRole('dialog', { name: /manage categories/i });
+
+    // Create "Research"
+    await user.type(within(dialog).getByRole('textbox', { name: /new category name/i }), 'Research');
+    await user.click(within(dialog).getByRole('radio', { name: 'Cyan' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(within(dialog).getByText('Research')).toBeInTheDocument();
+
+    // Rename "Personal" -> "Journal"
+    await user.click(within(dialog).getByRole('button', { name: 'Edit Personal' }));
+    const editInput = within(dialog).getByRole('textbox', { name: /edit category name/i });
+    await user.clear(editInput);
+    await user.type(editInput, 'Journal');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+
+    // Updated name appears in Sidebar and Editor selector
+    expect(within(sidebar).getByRole('button', { name: /Journal/i })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: /Research/i })).toBeInTheDocument();
+
+    // Assign selected note to the newly created category
+    const researchOption = within(categorySelect).getByRole('option', { name: 'Research' });
+    await user.selectOptions(categorySelect, researchOption);
+    expect(screen.getByRole('combobox', { name: /note category/i })).toHaveDisplayValue('Research');
+  });
+
+  it('preserves notes and unassigns categoryId when deleting a filtered category', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+
+    // Filter by Engineering (1 active note; 1 archived note also belongs to Engineering)
+    await user.click(within(sidebar).getByRole('button', { name: /Engineering/i }));
+    expect(within(notesRegion).getByRole('heading', { name: 'Engineering' })).toBeInTheDocument();
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(1);
+
+    // Open CategoryManager and delete Engineering
+    await user.click(within(sidebar).getByRole('button', { name: 'Manage categories' }));
+    const dialog = screen.getByRole('dialog', { name: /manage categories/i });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete Engineering' }));
+
+    // Confirmation dialog warns about both notes (active + archived)
+    const confirmDialog = screen.getByRole('alertdialog');
+    expect(confirmDialog).toHaveTextContent(/2 notes will be kept and marked as Uncategorized/i);
+
+    // Escape closes ConfirmDialog while leaving CategoryManager open
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /manage categories/i })).toBeInTheDocument();
+
+    // Delete for real
+    await user.click(within(dialog).getByRole('button', { name: 'Delete Engineering' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+
+    // Filter cleared back to All Notes; all 4 active notes remain preserved
+    expect(within(notesRegion).getByRole('heading', { name: 'All Notes' })).toBeInTheDocument();
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(sidebar).queryByRole('button', { name: /Engineering/i })).not.toBeInTheDocument();
+
+    // Note that belonged to Engineering is now Uncategorized in the Editor
+    await user.click(
+      within(notesRegion).getByRole('button', { name: /React State & Storage Architecture/i })
+    );
+    expect(screen.getByRole('combobox', { name: /note category/i })).toHaveValue('');
+  });
 });
