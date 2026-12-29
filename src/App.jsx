@@ -5,6 +5,7 @@ import NotesList from './components/NotesList/NotesList';
 import Editor from './components/Editor/Editor';
 import SettingsDialog from './components/SettingsDialog/SettingsDialog';
 import ConfirmDialog from './components/ConfirmDialog/ConfirmDialog';
+import CategoryManager from './components/CategoryManager/CategoryManager';
 import { INITIAL_NOTES, INITIAL_CATEGORIES } from './data/initialData';
 import {
   createNewNote,
@@ -14,6 +15,13 @@ import {
   getCategoryCounts,
   resolveCategory,
 } from './utils/noteHelpers';
+import {
+  createCategory,
+  updateCategoryInList,
+  deleteCategoryFromList,
+  unassignCategoryFromNotes,
+  getTotalCategoryCounts,
+} from './utils/categoryHelpers';
 import { filterAndSearchNotes } from './utils/searchNotes';
 import './styles/layout.css';
 
@@ -26,11 +34,11 @@ const NAV_HEADINGS = {
 
 /**
  * NoteSpace Root Application Component
- * Phase 6: Real-time search combined with navigation views and category filtering.
+ * Phase 7: Full category management (create, rename, recolor, delete).
  */
 export default function App() {
   const [notes, setNotes] = useState(INITIAL_NOTES);
-  const [categories] = useState(INITIAL_CATEGORIES);
+  const [categories, setCategories] = useState(INITIAL_CATEGORIES);
   const [activeNav, setActiveNav] = useState('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [selectedNoteId, setSelectedNoteId] = useState(INITIAL_NOTES[0]?.id ?? null);
@@ -39,7 +47,10 @@ export default function App() {
   const [mobileView, setMobileView] = useState('list');
   const [theme, setTheme] = useState('light');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
+  const [focusNewCategory, setFocusNewCategory] = useState(false);
   const [deleteCandidateId, setDeleteCandidateId] = useState(null);
+  const [deleteCategoryCandidateId, setDeleteCategoryCandidateId] = useState(null);
   const [statusNotice, setStatusNotice] = useState('');
 
   const titleInputRef = useRef(null);
@@ -71,6 +82,8 @@ export default function App() {
 
   const categoryCounts = useMemo(() => getCategoryCounts(notes), [notes]);
 
+  const totalCategoryCounts = useMemo(() => getTotalCategoryCounts(notes), [notes]);
+
   const selectedCategory = useMemo(
     () => resolveCategory(categories, selectedCategoryId),
     [categories, selectedCategoryId]
@@ -94,6 +107,11 @@ export default function App() {
   const notePendingDeletion = useMemo(
     () => notes.find((note) => note.id === deleteCandidateId) || null,
     [notes, deleteCandidateId]
+  );
+
+  const categoryPendingDeletion = useMemo(
+    () => categories.find((cat) => cat.id === deleteCategoryCandidateId) || null,
+    [categories, deleteCategoryCandidateId]
   );
 
   const currentHeading = useMemo(() => {
@@ -214,10 +232,59 @@ export default function App() {
     setStatusNotice('Note deleted');
   }, [deleteCandidateId, selectedNoteId]);
 
-  const handleCreateCategory = useCallback(() => {
+  const handleOpenCreateCategory = useCallback(() => {
     setIsSidebarOpen(false);
-    setStatusNotice('Category management will be connected in Phase 7.');
+    setFocusNewCategory(true);
+    setIsCategoryManagerOpen(true);
   }, []);
+
+  const handleOpenManageCategories = useCallback(() => {
+    setIsSidebarOpen(false);
+    setFocusNewCategory(false);
+    setIsCategoryManagerOpen(true);
+  }, []);
+
+  const handleCreateCategory = useCallback(({ name, color }) => {
+    const newCategory = createCategory({ name, color });
+    setCategories((prev) => [...prev, newCategory]);
+    setStatusNotice(`Category "${newCategory.name}" created`);
+  }, []);
+
+  const handleUpdateCategory = useCallback((categoryId, updates) => {
+    setCategories((prev) => updateCategoryInList(prev, categoryId, updates));
+    setStatusNotice('Category updated');
+  }, []);
+
+  const handleRequestDeleteCategory = useCallback((category) => {
+    if (!category) return;
+    setDeleteCategoryCandidateId(category.id);
+  }, []);
+
+  const handleConfirmDeleteCategory = useCallback(() => {
+    if (!deleteCategoryCandidateId) return;
+
+    const affectedCount = totalCategoryCounts[deleteCategoryCandidateId] ?? 0;
+    const targetName = categoryPendingDeletion?.name || 'Category';
+
+    setCategories((prev) => deleteCategoryFromList(prev, deleteCategoryCandidateId));
+    setNotes((prev) => unassignCategoryFromNotes(prev, deleteCategoryCandidateId));
+
+    if (selectedCategoryId === deleteCategoryCandidateId) {
+      setSelectedCategoryId(null);
+    }
+
+    setDeleteCategoryCandidateId(null);
+    setStatusNotice(
+      affectedCount > 0
+        ? `Category "${targetName}" deleted. ${affectedCount} ${affectedCount === 1 ? 'note' : 'notes'} marked Uncategorized.`
+        : `Category "${targetName}" deleted`
+    );
+  }, [
+    deleteCategoryCandidateId,
+    totalCategoryCounts,
+    categoryPendingDeletion,
+    selectedCategoryId,
+  ]);
 
   const handleOpenSettings = useCallback(() => {
     setIsSidebarOpen(false);
@@ -228,6 +295,14 @@ export default function App() {
     notePendingDeletion?.title && notePendingDeletion.title.trim()
       ? notePendingDeletion.title
       : 'Untitled Note';
+
+  const deleteCategoryAffectedCount = categoryPendingDeletion
+    ? totalCategoryCounts[categoryPendingDeletion.id] ?? 0
+    : 0;
+  const deleteCategoryMessage =
+    deleteCategoryAffectedCount > 0
+      ? `Are you sure you want to delete "${categoryPendingDeletion?.name}"? Its ${deleteCategoryAffectedCount} ${deleteCategoryAffectedCount === 1 ? 'note' : 'notes'} will be kept and marked as Uncategorized.`
+      : `Are you sure you want to delete "${categoryPendingDeletion?.name}"? This action cannot be undone.`;
 
   return (
     <div className="app-shell" data-mobile-view={mobileView}>
@@ -247,7 +322,8 @@ export default function App() {
           onSelectNav={handleSelectNav}
           onSelectCategory={handleSelectCategory}
           onNewNote={handleNewNote}
-          onCreateCategory={handleCreateCategory}
+          onCreateCategory={handleOpenCreateCategory}
+          onManageCategories={handleOpenManageCategories}
           onOpenSettings={handleOpenSettings}
           onClose={() => setIsSidebarOpen(false)}
         />
@@ -286,6 +362,18 @@ export default function App() {
         />
       </div>
 
+      <CategoryManager
+        isOpen={isCategoryManagerOpen}
+        categories={categories}
+        totalCategoryCounts={totalCategoryCounts}
+        autoFocusNew={focusNewCategory}
+        pauseEscape={Boolean(categoryPendingDeletion)}
+        onCreateCategory={handleCreateCategory}
+        onUpdateCategory={handleUpdateCategory}
+        onRequestDeleteCategory={handleRequestDeleteCategory}
+        onClose={() => setIsCategoryManagerOpen(false)}
+      />
+
       <ConfirmDialog
         isOpen={Boolean(notePendingDeletion)}
         title="Delete Note"
@@ -295,6 +383,17 @@ export default function App() {
         variant="danger"
         onConfirm={handleConfirmDeleteNote}
         onCancel={() => setDeleteCandidateId(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(categoryPendingDeletion)}
+        title="Delete Category"
+        message={deleteCategoryMessage}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={handleConfirmDeleteCategory}
+        onCancel={() => setDeleteCategoryCandidateId(null)}
       />
 
       <SettingsDialog
