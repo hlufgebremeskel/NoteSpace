@@ -7,6 +7,7 @@ import {
   Clock,
   Archive,
   Settings,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import './Sidebar.css';
@@ -32,6 +33,7 @@ export default function Sidebar({
   onSelectCategory,
   onNewNote,
   onCreateCategory,
+  onManageCategories,
   onOpenSettings,
   onClose,
 }) {
@@ -97,15 +99,28 @@ export default function Sidebar({
         <section aria-label="Categories">
           <div className="sidebar-section-header">
             <h2 className="sidebar-section-title">Categories</h2>
-            <button
-              type="button"
-              className="sidebar-section-add"
-              onClick={onCreateCategory}
-              aria-label="Create category"
-              title="Create category"
-            >
-              <Plus size={15} />
-            </button>
+            <div className="sidebar-section-actions">
+              {onManageCategories && (
+                <button
+                  type="button"
+                  className="sidebar-section-add"
+                  onClick={onManageCategories}
+                  aria-label="Manage categories"
+                  title="Manage categories"
+                >
+                  <SlidersHorizontal size={14} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="sidebar-section-add"
+                onClick={onCreateCategory}
+                aria-label="Create category"
+                title="Create category"
+              >
+                <Plus size={15} />
+              </button>
+            </div>
           </div>
 
           {categories.length === 0 ? (
