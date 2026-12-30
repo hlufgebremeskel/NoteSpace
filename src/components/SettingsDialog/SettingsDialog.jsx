@@ -86,7 +86,7 @@ export default function SettingsDialog({ isOpen, theme, onChangeTheme, onClose }
             </div>
             <div className="settings-meta-line">
               <span>Storage Engine</span>
-              <strong>Browser localStorage (Phase 8)</strong>
+              <strong>Browser localStorage</strong>
             </div>
           </div>
         </div>
