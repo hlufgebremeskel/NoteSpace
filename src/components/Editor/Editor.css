@@ -204,6 +204,11 @@
   gap: var(--space-1);
 }
 
+.editor-save-status.is-error {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
 @media (max-width: 1024px) {
   .editor-empty-bar {
     display: flex;
