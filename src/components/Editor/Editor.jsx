@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   Columns2,
@@ -38,6 +39,7 @@ export default function Editor({
   onOpenSidebar,
   readOnly = false,
   saveStatus = 'Saved',
+  isSaveError = false,
   titleInputRef = null,
   textareaRef = null,
   renderToolbar,
@@ -268,8 +270,13 @@ export default function Editor({
       </div>
 
       <footer className="editor-footer">
-        <span className="editor-save-status">
-          {!readOnly && <Check size={13} aria-hidden="true" />}
+        <span className={`editor-save-status ${isSaveError ? 'is-error' : ''}`}>
+          {!readOnly &&
+            (isSaveError ? (
+              <AlertCircle size={13} aria-hidden="true" />
+            ) : (
+              <Check size={13} aria-hidden="true" />
+            ))}
           <span>
             {readOnly
               ? 'Read-only preview'
