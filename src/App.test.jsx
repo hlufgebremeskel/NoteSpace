@@ -1,11 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
+import { STORAGE_KEYS } from './utils/storageHelpers';
 
-describe('App - Phase 4 CRUD Operations', () => {
+describe('App - Phase 8 Persistence & Core Workflows', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('creates a new note at the top of the list and selects it in the editor', async () => {
@@ -281,5 +287,86 @@ describe('App - Phase 4 CRUD Operations', () => {
       within(notesRegion).getByRole('button', { name: /React State & Storage Architecture/i })
     );
     expect(screen.getByRole('combobox', { name: /note category/i })).toHaveValue('');
+  });
+
+  it('persists notes, categories, and theme preference across simulated browser refresh', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    // Create a new note and edit its title & content
+    await user.click(screen.getByRole('button', { name: 'New Note' }));
+    const titleInput = screen.getByRole('textbox', { name: /note title/i });
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Persisted Meeting Notes');
+
+    const editorInput = screen.getByRole('textbox', { name: /markdown editor/i });
+    await user.type(editorInput, 'Saved across reload');
+
+    // Create a new category and assign it
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    await user.click(within(sidebar).getByRole('button', { name: 'Create category' }));
+    const catDialog = screen.getByRole('dialog', { name: /manage categories/i });
+    await user.type(within(catDialog).getByRole('textbox', { name: /new category name/i }), 'Work');
+    await user.click(within(catDialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(catDialog).getByRole('button', { name: 'Done' }));
+
+    const categorySelect = screen.getByRole('combobox', { name: /note category/i });
+    const workOption = within(categorySelect).getByRole('option', { name: 'Work' });
+    await user.selectOptions(categorySelect, workOption);
+
+    // Switch theme to dark
+    await user.click(screen.getByRole('button', { name: /open settings/i }));
+    await user.click(screen.getByRole('button', { name: /dark/i }));
+    await user.keyboard('{Escape}');
+
+    // Separate storage keys populated
+    expect(window.localStorage.getItem(STORAGE_KEYS.NOTES)).toBeTruthy();
+    expect(window.localStorage.getItem(STORAGE_KEYS.CATEGORIES)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEYS.PREFERENCES))).toEqual({
+      theme: 'dark',
+    });
+
+    // Simulate browser refresh by unmounting and mounting fresh App
+    unmount();
+    document.documentElement.removeAttribute('data-theme');
+    render(<App />);
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByRole('textbox', { name: /note title/i })).toHaveValue(
+      'Persisted Meeting Notes'
+    );
+    expect(screen.getByRole('textbox', { name: /markdown editor/i })).toHaveValue(
+      'Saved across reload'
+    );
+    expect(screen.getByRole('combobox', { name: /note category/i })).toHaveDisplayValue('Work');
+    const refreshedSidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    expect(within(refreshedSidebar).getByRole('button', { name: /Work/i })).toBeInTheDocument();
+  });
+
+  it('recovers from invalid localStorage JSON and surfaces quota errors cleanly', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(STORAGE_KEYS.NOTES, '{corrupt json');
+    window.localStorage.setItem(STORAGE_KEYS.CATEGORIES, 'not-an-array');
+
+    const { unmount } = render(<App />);
+    expect(screen.getByRole('textbox', { name: /note title/i })).toHaveValue(
+      'Welcome to NoteSpace'
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    unmount();
+
+    // Verify quota error surfaces in both alert toast and editor footer
+    window.localStorage.clear();
+    const quotaError = new Error('Quota exceeded');
+    quotaError.name = 'QuotaExceededError';
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw quotaError;
+    });
+
+    render(<App />);
+    await user.type(screen.getByRole('textbox', { name: /note title/i }), '!');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/storage is full/i);
+    expect(screen.getByText(/Not saved/i)).toBeInTheDocument();
   });
 });
