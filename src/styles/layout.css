@@ -65,6 +65,12 @@
   font-size: var(--font-size-sm);
 }
 
+.status-toast.is-error {
+  border-color: var(--color-danger-border);
+  border-left-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
 .status-toast-message {
   flex: 1;
   line-height: var(--line-height-normal);
