@@ -7,6 +7,14 @@ import SettingsDialog from './components/SettingsDialog/SettingsDialog';
 import ConfirmDialog from './components/ConfirmDialog/ConfirmDialog';
 import CategoryManager from './components/CategoryManager/CategoryManager';
 import { INITIAL_NOTES, INITIAL_CATEGORIES } from './data/initialData';
+import { useLocalStorage } from './hooks/useLocalStorage';
+import {
+  STORAGE_KEYS,
+  DEFAULT_PREFERENCES,
+  sanitizeStoredNotes,
+  sanitizeStoredCategories,
+  sanitizeStoredPreferences,
+} from './utils/storageHelpers';
 import {
   createNewNote,
   updateNoteInList,
@@ -34,24 +42,76 @@ const NAV_HEADINGS = {
 
 /**
  * NoteSpace Root Application Component
- * Phase 7: Full category management (create, rename, recolor, delete).
+ * Phase 8: Persistent localStorage state for notes, categories, and theme preference.
  */
 export default function App() {
-  const [notes, setNotes] = useState(INITIAL_NOTES);
-  const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+  const [
+    notes,
+    setNotes,
+    { storageError: notesStorageError, clearStorageError: clearNotesStorageError },
+  ] = useLocalStorage(STORAGE_KEYS.NOTES, INITIAL_NOTES, {
+    validate: sanitizeStoredNotes,
+  });
+  const [
+    categories,
+    setCategories,
+    {
+      storageError: categoriesStorageError,
+      clearStorageError: clearCategoriesStorageError,
+    },
+  ] = useLocalStorage(STORAGE_KEYS.CATEGORIES, INITIAL_CATEGORIES, {
+    validate: sanitizeStoredCategories,
+  });
+  const [
+    preferences,
+    setPreferences,
+    {
+      storageError: preferencesStorageError,
+      clearStorageError: clearPreferencesStorageError,
+    },
+  ] = useLocalStorage(STORAGE_KEYS.PREFERENCES, DEFAULT_PREFERENCES, {
+    validate: sanitizeStoredPreferences,
+  });
+
   const [activeNav, setActiveNav] = useState('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
-  const [selectedNoteId, setSelectedNoteId] = useState(INITIAL_NOTES[0]?.id ?? null);
+  const [selectedNoteId, setSelectedNoteId] = useState(() => {
+    const firstActive = notes.find((note) => !note.isArchived);
+    return firstActive?.id ?? notes[0]?.id ?? null;
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [mobileView, setMobileView] = useState('list');
-  const [theme, setTheme] = useState('light');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
   const [focusNewCategory, setFocusNewCategory] = useState(false);
   const [deleteCandidateId, setDeleteCandidateId] = useState(null);
   const [deleteCategoryCandidateId, setDeleteCategoryCandidateId] = useState(null);
   const [statusNotice, setStatusNotice] = useState('');
+
+  const theme = preferences.theme;
+  const activeStorageError =
+    notesStorageError || categoriesStorageError || preferencesStorageError;
+
+  const handleChangeTheme = useCallback(
+    (nextTheme) => {
+      setPreferences((prev) => ({
+        ...prev,
+        theme: nextTheme === 'dark' ? 'dark' : 'light',
+      }));
+    },
+    [setPreferences]
+  );
+
+  const handleDismissStorageError = useCallback(() => {
+    clearNotesStorageError();
+    clearCategoriesStorageError();
+    clearPreferencesStorageError();
+  }, [
+    clearNotesStorageError,
+    clearCategoriesStorageError,
+    clearPreferencesStorageError,
+  ]);
 
   const titleInputRef = useRef(null);
 
@@ -358,6 +418,8 @@ export default function App() {
           onNewNote={handleNewNote}
           onBackToList={() => setMobileView('list')}
           onOpenSidebar={() => setIsSidebarOpen(true)}
+          saveStatus={activeStorageError ? 'Not saved' : 'Saved'}
+          isSaveError={Boolean(activeStorageError)}
           titleInputRef={titleInputRef}
         />
       </div>
@@ -399,22 +461,36 @@ export default function App() {
       <SettingsDialog
         isOpen={isSettingsOpen}
         theme={theme}
-        onChangeTheme={setTheme}
+        onChangeTheme={handleChangeTheme}
         onClose={() => setIsSettingsOpen(false)}
       />
 
-      {statusNotice && (
-        <div className="status-toast" role="status" aria-live="polite">
-          <span className="status-toast-message">{statusNotice}</span>
+      {activeStorageError ? (
+        <div className="status-toast is-error" role="alert">
+          <span className="status-toast-message">{activeStorageError.message}</span>
           <button
             type="button"
             className="status-toast-close"
-            onClick={() => setStatusNotice('')}
-            aria-label="Dismiss notification"
+            onClick={handleDismissStorageError}
+            aria-label="Dismiss storage error"
           >
             <X size={14} />
           </button>
         </div>
+      ) : (
+        statusNotice && (
+          <div className="status-toast" role="status" aria-live="polite">
+            <span className="status-toast-message">{statusNotice}</span>
+            <button
+              type="button"
+              className="status-toast-close"
+              onClick={() => setStatusNotice('')}
+              aria-label="Dismiss notification"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )
       )}
     </div>
   );
