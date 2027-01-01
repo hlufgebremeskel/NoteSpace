@@ -1,4 +1,5 @@
 import { CATEGORY_COLORS } from './categoryHelpers';
+import { DEFAULT_SORT_BY, normalizeSortBy } from './noteHelpers';
 
 export const STORAGE_KEYS = {
   NOTES: 'notespace-notes',
@@ -8,6 +9,7 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_PREFERENCES = {
   theme: 'light',
+  sortBy: DEFAULT_SORT_BY,
 };
 
 /**
@@ -90,5 +92,6 @@ export function sanitizeStoredPreferences(rawValue) {
   return {
     ...DEFAULT_PREFERENCES,
     theme: rawValue.theme === 'dark' ? 'dark' : 'light',
+    sortBy: normalizeSortBy(rawValue.sortBy),
   };
 }
