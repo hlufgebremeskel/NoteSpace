@@ -1,9 +1,20 @@
 import React from 'react';
-import { Menu, Plus, Search, FileText, Star, Clock, Archive, Folder, X } from 'lucide-react';
+import {
+  Menu,
+  Plus,
+  Search,
+  FileText,
+  Star,
+  Clock,
+  Archive,
+  Folder,
+  X,
+  ArrowUpDown,
+} from 'lucide-react';
 import SearchBar from '../SearchBar/SearchBar';
 import EmptyState from '../EmptyState/EmptyState';
 import NoteCard from '../NoteCard/NoteCard';
-import { resolveCategory } from '../../utils/noteHelpers';
+import { DEFAULT_SORT_BY, SORT_OPTIONS, resolveCategory } from '../../utils/noteHelpers';
 import './NotesList.css';
 
 const EMPTY_STATE_CONFIG = {
@@ -41,6 +52,8 @@ export default function NotesList({
   selectedCategory = null,
   selectedNoteId = null,
   searchQuery = '',
+  sortBy = DEFAULT_SORT_BY,
+  onChangeSort,
   onSearchChange,
   onClearSearch,
   onClearCategory,
@@ -52,6 +65,7 @@ export default function NotesList({
 }) {
   const trimmedQuery = searchQuery.trim();
   const hasSearch = Boolean(trimmedQuery);
+  const isRecentView = activeNav === 'recent' && !selectedCategory;
 
   let emptyConfig;
   if (hasSearch) {
@@ -98,7 +112,7 @@ export default function NotesList({
           className="btn-icon"
           onClick={onNewNote}
           aria-label="Create new note"
-          title="New note"
+          title="New note (Ctrl+N)"
         >
           <Plus size={18} />
         </button>
@@ -111,6 +125,30 @@ export default function NotesList({
           onClear={onClearSearch}
           inputRef={searchInputRef}
         />
+
+        {onChangeSort && (
+          <div className="notes-list-sort-row">
+            <span className="notes-list-sort-label">
+              <ArrowUpDown size={12} aria-hidden="true" />
+              <span>{isRecentView ? 'Sorted by recently updated' : 'Sort by'}</span>
+            </span>
+
+            {!isRecentView && (
+              <select
+                className="notes-list-sort-select"
+                value={sortBy}
+                onChange={(e) => onChangeSort(e.target.value)}
+                aria-label="Sort notes"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
 
         {(selectedCategory || hasSearch) && (
           <div className="notes-list-active-filters">
