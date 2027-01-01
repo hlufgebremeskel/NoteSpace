@@ -10,6 +10,7 @@ import {
   PenLine,
   Star,
   Archive,
+  ArchiveRestore,
   Trash2,
 } from 'lucide-react';
 import EmptyState from '../EmptyState/EmptyState';
@@ -79,6 +80,24 @@ export default function Editor({
       }, 0);
     },
     [note, readOnly, onChangeContent, activeTextareaRef, content]
+  );
+
+  const handleTextareaKeyDown = useCallback(
+    (event) => {
+      if (readOnly || event.altKey || !(event.ctrlKey || event.metaKey)) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === 'b') {
+        event.preventDefault();
+        handleFormat('bold');
+      } else if (key === 'i') {
+        event.preventDefault();
+        handleFormat('italic');
+      }
+    },
+    [readOnly, handleFormat]
   );
 
   if (!note) {
@@ -199,8 +218,9 @@ export default function Editor({
           {onToggleFavorite && (
             <button
               type="button"
-              className="btn-icon"
+              className={`btn-icon editor-favorite-btn ${note.isFavorite ? 'is-active' : ''}`}
               onClick={onToggleFavorite}
+              aria-pressed={Boolean(note.isFavorite)}
               aria-label={note.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               title={note.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             >
@@ -211,12 +231,12 @@ export default function Editor({
           {onToggleArchive && (
             <button
               type="button"
-              className="btn-icon"
+              className={`btn-icon editor-archive-btn ${note.isArchived ? 'is-active' : ''}`}
               onClick={onToggleArchive}
               aria-label={note.isArchived ? 'Restore note' : 'Archive note'}
               title={note.isArchived ? 'Restore note' : 'Archive note'}
             >
-              <Archive size={17} />
+              {note.isArchived ? <ArchiveRestore size={17} /> : <Archive size={17} />}
             </button>
           )}
 
@@ -249,6 +269,7 @@ export default function Editor({
               className="editor-textarea"
               value={content}
               onChange={(e) => onChangeContent?.(e.target.value)}
+              onKeyDown={handleTextareaKeyDown}
               placeholder="Start writing in Markdown..."
               aria-label="Markdown editor"
               readOnly={readOnly}
