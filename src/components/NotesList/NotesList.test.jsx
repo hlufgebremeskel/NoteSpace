@@ -67,4 +67,42 @@ describe('NotesList', () => {
       screen.getByText(/no notes in "Engineering" matched "dijkstra"/i)
     ).toBeInTheDocument();
   });
+
+  it('renders sort dropdown outside recent view and calls onChangeSort', async () => {
+    const user = userEvent.setup();
+    const onChangeSort = vi.fn();
+
+    const { rerender } = render(
+      <NotesList
+        heading="All Notes"
+        activeNav="all"
+        notes={[]}
+        sortBy="updated-desc"
+        onChangeSort={onChangeSort}
+        onSearchChange={vi.fn()}
+        onClearSearch={vi.fn()}
+      />
+    );
+
+    const sortSelect = screen.getByRole('combobox', { name: /sort notes/i });
+    expect(sortSelect).toHaveValue('updated-desc');
+    await user.selectOptions(sortSelect, 'title-asc');
+    expect(onChangeSort).toHaveBeenCalledWith('title-asc');
+
+    // Recently Updated view communicates fixed updated-desc order without redundant dropdown
+    rerender(
+      <NotesList
+        heading="Recently Updated"
+        activeNav="recent"
+        notes={[]}
+        sortBy="title-asc"
+        onChangeSort={onChangeSort}
+        onSearchChange={vi.fn()}
+        onClearSearch={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('combobox', { name: /sort notes/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Sorted by recently updated')).toBeInTheDocument();
+  });
 });
