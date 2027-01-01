@@ -6,6 +6,8 @@ import {
   Star,
   Clock,
   Archive,
+  Moon,
+  Sun,
   Settings,
   SlidersHorizontal,
   X,
@@ -35,6 +37,8 @@ export default function Sidebar({
   onCreateCategory,
   onManageCategories,
   onOpenSettings,
+  theme = 'light',
+  onToggleTheme,
   onClose,
 }) {
   return (
@@ -62,6 +66,7 @@ export default function Sidebar({
           type="button"
           className="btn btn-primary sidebar-new-note-btn"
           onClick={onNewNote}
+          title="New note (Ctrl+N)"
         >
           <Plus size={16} aria-hidden="true" />
           <span>New Note</span>
@@ -164,7 +169,7 @@ export default function Sidebar({
       <div className="sidebar-footer">
         <button
           type="button"
-          className="sidebar-nav-item"
+          className="sidebar-nav-item sidebar-settings-btn"
           onClick={onOpenSettings}
           aria-label="Open settings"
         >
@@ -173,6 +178,18 @@ export default function Sidebar({
             <span>Settings</span>
           </span>
         </button>
+
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="btn-icon sidebar-theme-toggle"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        )}
       </div>
     </aside>
   );
