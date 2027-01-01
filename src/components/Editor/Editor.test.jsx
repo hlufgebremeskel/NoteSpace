@@ -57,4 +57,75 @@ describe('Editor - Phase 5 Markdown Editor & Preview', () => {
     await user.click(screen.getByRole('button', { name: 'Bold (Ctrl+B)' }));
     expect(onChangeContent).toHaveBeenCalledWith('Hello **World**');
   });
+
+  it('supports Ctrl+B and Ctrl+I formatting inside the Markdown textarea only', async () => {
+    const user = userEvent.setup();
+    const onChangeContent = vi.fn();
+
+    const { rerender } = render(
+      <Editor
+        note={{ ...sampleNote, content: 'Hello World' }}
+        onChangeTitle={vi.fn()}
+        onChangeContent={onChangeContent}
+      />
+    );
+
+    const textarea = screen.getByRole('textbox', { name: /markdown editor/i });
+    textarea.focus();
+    textarea.setSelectionRange(6, 11);
+
+    await user.keyboard('{Control>}b{/Control}');
+    expect(onChangeContent).toHaveBeenLastCalledWith('Hello **World**');
+
+    textarea.setSelectionRange(0, 5);
+    await user.keyboard('{Control>}i{/Control}');
+    expect(onChangeContent).toHaveBeenLastCalledWith('*Hello* World');
+
+    // Focusing title input must NOT trigger Markdown bold/italic formatting
+    onChangeContent.mockClear();
+    const titleInput = screen.getByRole('textbox', { name: /note title/i });
+    titleInput.focus();
+    await user.keyboard('{Control>}b{/Control}');
+    expect(onChangeContent).not.toHaveBeenCalled();
+
+    // Read-only editor ignores Ctrl+B
+    rerender(
+      <Editor
+        note={{ ...sampleNote, content: 'Hello World' }}
+        readOnly
+        onChangeTitle={vi.fn()}
+        onChangeContent={onChangeContent}
+      />
+    );
+    const readonlyTextarea = screen.getByRole('textbox', { name: /markdown editor/i });
+    readonlyTextarea.focus();
+    readonlyTextarea.setSelectionRange(0, 5);
+    await user.keyboard('{Control>}b{/Control}');
+    expect(onChangeContent).not.toHaveBeenCalled();
+  });
+
+  it('reflects favorite and archived states on header action buttons', async () => {
+    const user = userEvent.setup();
+    const onToggleFavorite = vi.fn();
+    const onToggleArchive = vi.fn();
+
+    render(
+      <Editor
+        note={{ ...sampleNote, isFavorite: true, isArchived: true }}
+        onToggleFavorite={onToggleFavorite}
+        onToggleArchive={onToggleArchive}
+      />
+    );
+
+    const favButton = screen.getByRole('button', { name: 'Remove from favorites' });
+    expect(favButton).toHaveAttribute('aria-pressed', 'true');
+    expect(favButton).toHaveClass('is-active');
+    await user.click(favButton);
+    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
+
+    const restoreButton = screen.getByRole('button', { name: 'Restore note' });
+    expect(restoreButton).toHaveClass('is-active');
+    await user.click(restoreButton);
+    expect(onToggleArchive).toHaveBeenCalledTimes(1);
+  });
 });
