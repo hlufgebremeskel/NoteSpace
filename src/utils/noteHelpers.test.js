@@ -6,6 +6,8 @@ import {
   getNavCounts,
   getCategoryCounts,
   filterNotesByNav,
+  normalizeSortBy,
+  sortNotes,
   createNewNote,
   updateNoteInList,
   deleteNoteFromList,
@@ -127,6 +129,46 @@ describe('noteHelpers', () => {
     expect(remaining).toHaveLength(2);
     expect(remaining.map((n) => n.id)).toEqual(['n1', 'n3']);
     expect(notes).toHaveLength(3);
+  });
+
+  it('normalizes sort option IDs and falls back safely', () => {
+    expect(normalizeSortBy('title-asc')).toBe('title-asc');
+    expect(normalizeSortBy('unknown')).toBe('updated-desc');
+    expect(normalizeSortBy(null)).toBe('updated-desc');
+  });
+
+  it('sorts notes across all 5 modes without mutating input', () => {
+    const sortable = [
+      {
+        id: 'a',
+        title: 'Zebra Guide',
+        createdAt: '2026-11-02T10:00:00.000Z',
+        updatedAt: '2026-11-05T10:00:00.000Z',
+      },
+      {
+        id: 'b',
+        title: 'alpha notes',
+        createdAt: '2026-11-03T10:00:00.000Z',
+        updatedAt: '2026-11-07T10:00:00.000Z',
+      },
+      {
+        id: 'c',
+        title: '   ',
+        createdAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: 'invalid-date',
+      },
+    ];
+
+    const snapshot = sortable.map((n) => n.id);
+
+    expect(sortNotes(sortable, 'updated-desc').map((n) => n.id)).toEqual(['b', 'a', 'c']);
+    expect(sortNotes(sortable, 'updated-asc').map((n) => n.id)).toEqual(['c', 'a', 'b']);
+    expect(sortNotes(sortable, 'created-desc').map((n) => n.id)).toEqual(['b', 'a', 'c']);
+    expect(sortNotes(sortable, 'created-asc').map((n) => n.id)).toEqual(['c', 'a', 'b']);
+    // Blank title sorts as "Untitled Note" between "alpha notes" and "Zebra Guide"
+    expect(sortNotes(sortable, 'title-asc').map((n) => n.id)).toEqual(['b', 'c', 'a']);
+    // Input array was not mutated
+    expect(sortable.map((n) => n.id)).toEqual(snapshot);
   });
 });
 
