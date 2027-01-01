@@ -37,6 +37,7 @@ export default function SearchBar({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         aria-label="Search notes"
+        title="Search notes (Ctrl+F)"
       />
       {value && (
         <button
