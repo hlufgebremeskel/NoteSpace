@@ -55,10 +55,19 @@ describe('storageHelpers', () => {
     expect(cleaned[0].color).toBeTruthy();
   });
 
-  it('sanitizes stored preferences with theme fallback', () => {
+  it('sanitizes stored preferences with theme and sortBy fallbacks', () => {
     expect(sanitizeStoredPreferences(null)).toBeNull();
     expect(sanitizeStoredPreferences([])).toBeNull();
-    expect(sanitizeStoredPreferences({ theme: 'dark' })).toEqual({ theme: 'dark' });
-    expect(sanitizeStoredPreferences({ theme: 'sepia' })).toEqual(DEFAULT_PREFERENCES);
+    expect(sanitizeStoredPreferences({ theme: 'dark', sortBy: 'title-asc' })).toEqual({
+      theme: 'dark',
+      sortBy: 'title-asc',
+    });
+    expect(sanitizeStoredPreferences({ theme: 'dark' })).toEqual({
+      theme: 'dark',
+      sortBy: 'updated-desc',
+    });
+    expect(sanitizeStoredPreferences({ theme: 'sepia', sortBy: 'invalid' })).toEqual(
+      DEFAULT_PREFERENCES
+    );
   });
 });
