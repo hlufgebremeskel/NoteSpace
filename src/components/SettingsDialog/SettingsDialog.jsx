@@ -2,6 +2,15 @@ import React, { useEffect } from 'react';
 import { Moon, Sun, X } from 'lucide-react';
 import './SettingsDialog.css';
 
+const KEYBOARD_SHORTCUTS = [
+  { keys: 'Ctrl / Cmd + N', description: 'Create a new note' },
+  { keys: 'Ctrl / Cmd + S', description: 'Save current note' },
+  { keys: 'Ctrl / Cmd + F', description: 'Focus search bar' },
+  { keys: 'Ctrl / Cmd + B', description: 'Bold text (in editor)' },
+  { keys: 'Ctrl / Cmd + I', description: 'Italic text (in editor)' },
+  { keys: 'Esc', description: 'Close dialog or clear search' },
+];
+
 /**
  * Application settings modal for theme switching and workspace metadata.
  */
@@ -78,6 +87,21 @@ export default function SettingsDialog({ isOpen, theme, onChangeTheme, onClose }
               </button>
             </div>
           </div>
+
+          <section className="settings-shortcuts" aria-label="Keyboard shortcuts">
+            <span className="settings-label">Keyboard Shortcuts</span>
+            <ul className="settings-shortcuts-list">
+              {KEYBOARD_SHORTCUTS.map(({ keys, description }) => (
+                <li key={keys} className="settings-shortcut-item">
+                  <span className="settings-shortcut-desc">{description}</span>
+                  <kbd className="settings-kbd">{keys}</kbd>
+                </li>
+              ))}
+            </ul>
+            <p className="settings-shortcuts-note">
+              Note: Some browsers reserve Ctrl/Cmd + N for opening a new browser window.
+            </p>
+          </section>
 
           <div className="settings-meta-card">
             <div className="settings-meta-line">
