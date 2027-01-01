@@ -94,6 +94,19 @@
   box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
+.editor-favorite-btn.is-active {
+  color: var(--color-warning);
+}
+
+.editor-favorite-btn.is-active:hover {
+  color: var(--color-warning);
+  background-color: var(--color-warning-subtle);
+}
+
+.editor-archive-btn.is-active {
+  color: var(--color-accent);
+}
+
 /* Edit / Split / Preview Tabs */
 .editor-mode-tabs {
   display: inline-flex;
