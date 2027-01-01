@@ -8,6 +8,7 @@ import ConfirmDialog from './components/ConfirmDialog/ConfirmDialog';
 import CategoryManager from './components/CategoryManager/CategoryManager';
 import { INITIAL_NOTES, INITIAL_CATEGORIES } from './data/initialData';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import {
   STORAGE_KEYS,
   DEFAULT_PREFERENCES,
@@ -16,6 +17,8 @@ import {
   sanitizeStoredPreferences,
 } from './utils/storageHelpers';
 import {
+  DEFAULT_SORT_BY,
+  normalizeSortBy,
   createNewNote,
   updateNoteInList,
   deleteNoteFromList,
@@ -42,7 +45,8 @@ const NAV_HEADINGS = {
 
 /**
  * NoteSpace Root Application Component
- * Phase 8: Persistent localStorage state for notes, categories, and theme preference.
+ * Phase 9: Favorites, Archive/Restore, persistent sorting, theme quick-toggle,
+ * and keyboard shortcuts layered on top of localStorage persistence.
  */
 export default function App() {
   const [
@@ -90,14 +94,37 @@ export default function App() {
   const [statusNotice, setStatusNotice] = useState('');
 
   const theme = preferences.theme;
+  const sortBy = normalizeSortBy(preferences.sortBy || DEFAULT_SORT_BY);
   const activeStorageError =
     notesStorageError || categoriesStorageError || preferencesStorageError;
+  const isModalOpen =
+    isSettingsOpen ||
+    isCategoryManagerOpen ||
+    Boolean(deleteCandidateId) ||
+    Boolean(deleteCategoryCandidateId);
 
   const handleChangeTheme = useCallback(
     (nextTheme) => {
       setPreferences((prev) => ({
         ...prev,
         theme: nextTheme === 'dark' ? 'dark' : 'light',
+      }));
+    },
+    [setPreferences]
+  );
+
+  const handleToggleTheme = useCallback(() => {
+    setPreferences((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
+  }, [setPreferences]);
+
+  const handleChangeSort = useCallback(
+    (nextSortBy) => {
+      setPreferences((prev) => ({
+        ...prev,
+        sortBy: normalizeSortBy(nextSortBy),
       }));
     },
     [setPreferences]
@@ -114,6 +141,7 @@ export default function App() {
   ]);
 
   const titleInputRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -155,8 +183,9 @@ export default function App() {
         activeNav,
         selectedCategoryId,
         searchQuery,
+        sortBy,
       }),
-    [notes, activeNav, selectedCategoryId, searchQuery]
+    [notes, activeNav, selectedCategoryId, searchQuery, sortBy]
   );
 
   const selectedNote = useMemo(
@@ -187,13 +216,14 @@ export default function App() {
         activeNav: nextNav,
         selectedCategoryId: nextCategoryId,
         searchQuery: nextQuery,
+        sortBy,
       });
       const stillVisible = nextList.some((note) => note.id === selectedNoteId);
       if (!stillVisible) {
         setSelectedNoteId(nextList[0]?.id ?? null);
       }
     },
-    [notes, selectedNoteId, searchQuery]
+    [notes, selectedNoteId, searchQuery, sortBy]
   );
 
   const handleSelectNav = useCallback(
@@ -275,6 +305,73 @@ export default function App() {
     },
     [selectedNoteId]
   );
+
+  const handleToggleFavorite = useCallback(() => {
+    if (!selectedNote) return;
+    const nextFavorite = !selectedNote.isFavorite;
+    setNotes((prev) =>
+      updateNoteInList(prev, selectedNote.id, { isFavorite: nextFavorite })
+    );
+    setStatusNotice(nextFavorite ? 'Added to favorites' : 'Removed from favorites');
+  }, [selectedNote, setNotes]);
+
+  const handleToggleArchive = useCallback(() => {
+    if (!selectedNote) return;
+    const nextArchived = !selectedNote.isArchived;
+    const nextNotes = updateNoteInList(notes, selectedNote.id, {
+      isArchived: nextArchived,
+    });
+    setNotes((prev) =>
+      updateNoteInList(prev, selectedNote.id, { isArchived: nextArchived })
+    );
+
+    const nextVisible = filterAndSearchNotes(nextNotes, {
+      activeNav,
+      selectedCategoryId,
+      searchQuery,
+      sortBy,
+    });
+    const stillVisible = nextVisible.some((note) => note.id === selectedNote.id);
+    if (!stillVisible) {
+      setSelectedNoteId(nextVisible[0]?.id ?? null);
+      if (nextVisible.length === 0) {
+        setMobileView('list');
+      }
+    }
+
+    setStatusNotice(nextArchived ? 'Note archived' : 'Note restored');
+  }, [
+    selectedNote,
+    notes,
+    setNotes,
+    activeNav,
+    selectedCategoryId,
+    searchQuery,
+    sortBy,
+  ]);
+
+  const handleSaveShortcut = useCallback(() => {
+    if (activeStorageError) return;
+    setStatusNotice('All changes saved');
+  }, [activeStorageError]);
+
+  const handleFocusSearch = useCallback(() => {
+    setMobileView('list');
+    setIsSidebarOpen(false);
+    setTimeout(() => {
+      if (searchInputRef.current) {
+        searchInputRef.current.focus();
+        searchInputRef.current.select();
+      }
+    }, 0);
+  }, []);
+
+  useKeyboardShortcuts({
+    onNewNote: handleNewNote,
+    onSave: handleSaveShortcut,
+    onFocusSearch: handleFocusSearch,
+    isModalOpen,
+  });
 
   const handleRequestDeleteNote = useCallback(() => {
     if (!selectedNoteId) return;
@@ -385,6 +482,8 @@ export default function App() {
           onCreateCategory={handleOpenCreateCategory}
           onManageCategories={handleOpenManageCategories}
           onOpenSettings={handleOpenSettings}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onClose={() => setIsSidebarOpen(false)}
         />
       </div>
@@ -398,12 +497,15 @@ export default function App() {
           selectedCategory={selectedCategory}
           selectedNoteId={selectedNoteId}
           searchQuery={searchQuery}
+          sortBy={sortBy}
+          onChangeSort={handleChangeSort}
           onSearchChange={setSearchQuery}
           onClearSearch={() => setSearchQuery('')}
           onClearCategory={handleClearCategory}
           onSelectNote={handleSelectNote}
           onNewNote={handleNewNote}
           onOpenSidebar={() => setIsSidebarOpen(true)}
+          searchInputRef={searchInputRef}
         />
       </div>
 
@@ -414,6 +516,8 @@ export default function App() {
           onChangeTitle={handleChangeTitle}
           onChangeContent={handleChangeContent}
           onChangeCategory={handleChangeCategory}
+          onToggleFavorite={selectedNote ? handleToggleFavorite : undefined}
+          onToggleArchive={selectedNote ? handleToggleArchive : undefined}
           onDeleteNote={selectedNote ? handleRequestDeleteNote : undefined}
           onNewNote={handleNewNote}
           onBackToList={() => setMobileView('list')}
