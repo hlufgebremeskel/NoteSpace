@@ -1,5 +1,62 @@
 import { v4 as uuidv4 } from 'uuid';
 
+export const DEFAULT_SORT_BY = 'updated-desc';
+
+export const SORT_OPTIONS = [
+  { value: 'updated-desc', label: 'Recently updated' },
+  { value: 'updated-asc', label: 'Oldest updated' },
+  { value: 'created-desc', label: 'Newest created' },
+  { value: 'created-asc', label: 'Oldest created' },
+  { value: 'title-asc', label: 'Title (A–Z)' },
+];
+
+const VALID_SORT_VALUES = new Set(SORT_OPTIONS.map((option) => option.value));
+
+/**
+ * Normalizes a sort option ID, falling back to DEFAULT_SORT_BY if invalid.
+ */
+export function normalizeSortBy(sortBy) {
+  return VALID_SORT_VALUES.has(sortBy) ? sortBy : DEFAULT_SORT_BY;
+}
+
+function getTimestampMs(value) {
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * Returns a new array of notes sorted according to the specified sort option.
+ * Invalid timestamps fall back safely to epoch 0, and blank titles sort as "Untitled Note".
+ */
+export function sortNotes(notes = [], sortBy = DEFAULT_SORT_BY) {
+  if (!Array.isArray(notes)) {
+    return [];
+  }
+
+  const normalizedSort = normalizeSortBy(sortBy);
+
+  return [...notes].sort((a, b) => {
+    switch (normalizedSort) {
+      case 'updated-asc':
+        return getTimestampMs(a?.updatedAt) - getTimestampMs(b?.updatedAt);
+      case 'created-desc':
+        return getTimestampMs(b?.createdAt) - getTimestampMs(a?.createdAt);
+      case 'created-asc':
+        return getTimestampMs(a?.createdAt) - getTimestampMs(b?.createdAt);
+      case 'title-asc': {
+        const titleA = typeof a?.title === 'string' && a.title.trim() ? a.title.trim() : 'Untitled Note';
+        const titleB = typeof b?.title === 'string' && b.title.trim() ? b.title.trim() : 'Untitled Note';
+        const diff = titleA.localeCompare(titleB, undefined, { sensitivity: 'base' });
+        if (diff !== 0) return diff;
+        return getTimestampMs(b?.updatedAt) - getTimestampMs(a?.updatedAt);
+      }
+      case 'updated-desc':
+      default:
+        return getTimestampMs(b?.updatedAt) - getTimestampMs(a?.updatedAt);
+    }
+  });
+}
+
 /**
  * Extracts a clean plain-text preview snippet from Markdown source content.
  */
