@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { STORAGE_KEYS } from './utils/storageHelpers';
 
-describe('App - Phase 8 Persistence & Core Workflows', () => {
+describe('App - Phase 9 Advanced Features & Core Workflows', () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
@@ -115,7 +115,8 @@ describe('App - Phase 8 Persistence & Core Workflows', () => {
     const { container } = render(<App />);
 
     await user.click(screen.getByRole('button', { name: /open settings/i }));
-    await user.click(screen.getByRole('button', { name: /dark/i }));
+    const settingsDialog = screen.getByRole('dialog', { name: /workspace settings/i });
+    await user.click(within(settingsDialog).getByRole('button', { name: 'Dark' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     await user.keyboard('{Escape}');
 
@@ -316,7 +317,8 @@ describe('App - Phase 8 Persistence & Core Workflows', () => {
 
     // Switch theme to dark
     await user.click(screen.getByRole('button', { name: /open settings/i }));
-    await user.click(screen.getByRole('button', { name: /dark/i }));
+    const settingsDialog = screen.getByRole('dialog', { name: /workspace settings/i });
+    await user.click(within(settingsDialog).getByRole('button', { name: 'Dark' }));
     await user.keyboard('{Escape}');
 
     // Separate storage keys populated
@@ -324,6 +326,7 @@ describe('App - Phase 8 Persistence & Core Workflows', () => {
     expect(window.localStorage.getItem(STORAGE_KEYS.CATEGORIES)).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEYS.PREFERENCES))).toEqual({
       theme: 'dark',
+      sortBy: 'updated-desc',
     });
 
     // Simulate browser refresh by unmounting and mounting fresh App
@@ -368,5 +371,179 @@ describe('App - Phase 8 Persistence & Core Workflows', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/storage is full/i);
     expect(screen.getByText(/Not saved/i)).toBeInTheDocument();
+  });
+
+  it('toggles favorites and archive/restore states and persists them across refresh', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+
+    // Select Algorithms note (initially not favorite) and star it
+    await user.click(
+      within(notesRegion).getByRole('button', { name: /Algorithms Study Plan/i })
+    );
+    const favBtn = screen.getByRole('button', { name: 'Add to favorites' });
+    await user.click(favBtn);
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Added to favorites');
+
+    // Favorites count increments from 2 -> 3
+    expect(within(sidebar).getByRole('button', { name: /favorites/i })).toHaveTextContent('3');
+
+    // Un-star from Favorites view removes it from the list
+    await user.click(within(sidebar).getByRole('button', { name: /favorites/i }));
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Remove from favorites' }));
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(2);
+
+    // Return to All Notes and archive the first note (Welcome to NoteSpace)
+    await user.click(within(sidebar).getByRole('button', { name: /all notes/i }));
+    await user.click(
+      within(notesRegion).getByRole('button', { name: /Welcome to NoteSpace/i })
+    );
+    await user.click(screen.getByRole('button', { name: 'Archive note' }));
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(notesRegion).queryByText('Welcome to NoteSpace')).not.toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: /archived/i })).toHaveTextContent('2');
+    // Auto-selects next visible note in editor (Algorithms moved to top when its updatedAt changed)
+    expect(screen.getByRole('textbox', { name: /note title/i })).toHaveValue(
+      'Algorithms Study Plan — Week 7'
+    );
+
+    // Simulate reload and confirm archived state persists
+    unmount();
+    render(<App />);
+    const refreshedSidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    const refreshedNotes = screen.getByRole('region', { name: /notes list/i });
+    expect(within(refreshedNotes).getAllByRole('listitem')).toHaveLength(3);
+
+    // Open Archived view and restore Welcome to NoteSpace
+    await user.click(within(refreshedSidebar).getByRole('button', { name: /archived/i }));
+    await user.click(
+      within(refreshedNotes).getByRole('button', { name: /Welcome to NoteSpace/i })
+    );
+    await user.click(screen.getByRole('button', { name: 'Restore note' }));
+    expect(within(refreshedNotes).getAllByRole('listitem')).toHaveLength(1);
+
+    await user.click(within(refreshedSidebar).getByRole('button', { name: /all notes/i }));
+    expect(within(refreshedNotes).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(refreshedNotes).getByText('Welcome to NoteSpace')).toBeInTheDocument();
+  });
+
+  it('sorts notes across all modes, respects fixed recent order, and persists sort preference', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+    const sortSelect = screen.getByRole('combobox', { name: /sort notes/i });
+
+    const getVisibleTitles = () =>
+      within(notesRegion)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.note-card-title')?.textContent);
+
+    expect(getVisibleTitles()).toEqual([
+      'Welcome to NoteSpace',
+      'React State & Storage Architecture',
+      'Algorithms Study Plan — Week 7',
+      'Version 2.0 Feature Backlog',
+    ]);
+
+    await user.selectOptions(sortSelect, 'updated-asc');
+    expect(getVisibleTitles()).toEqual([
+      'Version 2.0 Feature Backlog',
+      'Algorithms Study Plan — Week 7',
+      'React State & Storage Architecture',
+      'Welcome to NoteSpace',
+    ]);
+
+    await user.selectOptions(sortSelect, 'created-asc');
+    expect(getVisibleTitles()[0]).toBe('Version 2.0 Feature Backlog');
+
+    await user.selectOptions(sortSelect, 'created-desc');
+    expect(getVisibleTitles()[0]).toBe('Welcome to NoteSpace');
+
+    await user.selectOptions(sortSelect, 'title-asc');
+    expect(getVisibleTitles()).toEqual([
+      'Algorithms Study Plan — Week 7',
+      'React State & Storage Architecture',
+      'Version 2.0 Feature Backlog',
+      'Welcome to NoteSpace',
+    ]);
+
+    // Recently Updated view always orders by updatedAt descending
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    await user.click(within(sidebar).getByRole('button', { name: /recently updated/i }));
+    expect(screen.queryByRole('combobox', { name: /sort notes/i })).not.toBeInTheDocument();
+    expect(getVisibleTitles()[0]).toBe('Welcome to NoteSpace');
+
+    // Reload preserves title-asc preference in All Notes
+    unmount();
+    render(<App />);
+    const refreshedNotes = screen.getByRole('region', { name: /notes list/i });
+    expect(screen.getByRole('combobox', { name: /sort notes/i })).toHaveValue('title-asc');
+    expect(
+      within(refreshedNotes)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.note-card-title')?.textContent)[0]
+    ).toBe('Algorithms Study Plan — Week 7');
+  });
+
+  it('supports keyboard shortcuts, sidebar theme quick-toggle, and shortcuts guide in Settings', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Sidebar quick theme toggle switches light <-> dark
+    const sidebar = screen.getByRole('complementary', { name: /primary sidebar/i });
+    await user.click(within(sidebar).getByRole('button', { name: 'Switch to dark theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await user.click(within(sidebar).getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+
+    // Settings dialog documents keyboard shortcuts
+    await user.click(within(sidebar).getByRole('button', { name: /open settings/i }));
+    const settingsDialog = screen.getByRole('dialog', { name: /workspace settings/i });
+    expect(within(settingsDialog).getByText('Keyboard Shortcuts')).toBeInTheDocument();
+    expect(within(settingsDialog).getByText('Ctrl / Cmd + N')).toBeInTheDocument();
+    expect(within(settingsDialog).getByText('Ctrl / Cmd + B')).toBeInTheDocument();
+
+    // Ctrl+N is ignored while a modal is open
+    const notesRegion = screen.getByRole('region', { name: /notes list/i });
+    await user.keyboard('{Control>}n{/Control}');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(4);
+
+    // Escape closes Settings dialog
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Ctrl+F focuses search bar
+    const searchInput = screen.getByRole('searchbox', { name: /search notes/i });
+    await user.keyboard('{Control>}f{/Control}');
+    await waitFor(() => expect(searchInput).toHaveFocus());
+
+    // Ctrl+S triggers save confirmation toast
+    await user.keyboard('{Control>}s{/Control}');
+    expect(screen.getByRole('status')).toHaveTextContent('All changes saved');
+
+    // Ctrl+N creates a new note
+    await user.keyboard('{Control>}n{/Control}');
+    expect(within(notesRegion).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByRole('textbox', { name: /note title/i })).toHaveValue('Untitled Note');
+
+    // Ctrl+B and Ctrl+I format selected text inside Markdown editor
+    const editorInput = screen.getByRole('textbox', { name: /markdown editor/i });
+    await user.type(editorInput, 'hello world');
+    editorInput.setSelectionRange(0, 5);
+    await user.keyboard('{Control>}b{/Control}');
+    expect(editorInput).toHaveValue('**hello** world');
+
+    editorInput.setSelectionRange(10, 15);
+    await user.keyboard('{Control>}i{/Control}');
+    expect(editorInput).toHaveValue('**hello** *world*');
   });
 });
