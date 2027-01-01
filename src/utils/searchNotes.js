@@ -1,4 +1,4 @@
-import { filterNotesByNav } from './noteHelpers';
+import { DEFAULT_SORT_BY, filterNotesByNav, sortNotes } from './noteHelpers';
 
 /**
  * Normalizes a raw search query by trimming surrounding whitespace
@@ -45,12 +45,23 @@ export function searchNotes(notes = [], query = '') {
  */
 export function filterAndSearchNotes(
   notes = [],
-  { activeNav = 'all', selectedCategoryId = null, searchQuery = '' } = {}
+  {
+    activeNav = 'all',
+    selectedCategoryId = null,
+    searchQuery = '',
+    sortBy = DEFAULT_SORT_BY,
+  } = {}
 ) {
   if (!Array.isArray(notes)) {
     return [];
   }
 
   const viewFiltered = filterNotesByNav(notes, activeNav, selectedCategoryId);
-  return searchNotes(viewFiltered, searchQuery);
+  const searched = searchNotes(viewFiltered, searchQuery);
+
+  if (activeNav === 'recent' && !selectedCategoryId) {
+    return searched;
+  }
+
+  return sortNotes(searched, sortBy);
 }
