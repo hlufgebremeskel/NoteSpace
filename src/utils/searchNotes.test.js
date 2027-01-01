@@ -116,12 +116,29 @@ describe('searchNotes utility', () => {
       }).map((n) => n.id)
     ).toEqual(['n3']);
 
-    // Recently updated + search keeps descending updatedAt order
+    // Recently updated + search keeps descending updatedAt order even if another sortBy is passed
     expect(
       filterAndSearchNotes(notes, {
         activeNav: 'recent',
         searchQuery: 'e',
+        sortBy: 'title-asc',
       }).map((n) => n.id)
     ).toEqual(['n2', 'n1', 'n3']);
+
+    // Other views apply the requested sortBy option after filtering
+    expect(
+      filterAndSearchNotes(notes, {
+        activeNav: 'all',
+        searchQuery: 'e',
+        sortBy: 'title-asc',
+      }).map((n) => n.id)
+    ).toEqual(['n2', 'n1', 'n3']);
+
+    expect(
+      filterAndSearchNotes(notes, {
+        activeNav: 'all',
+        sortBy: 'created-asc',
+      }).map((n) => n.id)
+    ).toEqual(['n1', 'n2', 'n3']);
   });
 });
